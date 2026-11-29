@@ -116,7 +116,7 @@ jobs:
           token: "${{ secrets.CI_READ_TOKEN || github.token }}"
           persist-credentials: false
 
-      - name: "Checkout original banner texture metadata"
+      - name: "Checkout original validation data"
         id: banner-metadata
         uses: "actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09"
         with:
@@ -129,6 +129,10 @@ jobs:
           sparse-checkout: |
             /ffxivgame.ver
             /metadata/banner-textures.json
+            /exd/action.exh
+            /exd/action_*_en.exd
+            /exd/craftaction.exh
+            /exd/craftaction_*_en.exd
 
       - name: "Set up .NET"
         uses: "actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1"
@@ -156,6 +160,8 @@ jobs:
             lp-macros-syntax,
             lp-macros-speaker-label,
             lp-macros-icons,
+            lp-consistency-quests,
+            lp-consistency-actionnamecollisions,
             lp-terminology-drift-items,
             lp-terminology-drift-bnpcname,
             lp-terminology-drift-fates,
