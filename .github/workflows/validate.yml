@@ -167,8 +167,10 @@ jobs:
             lp-terminology-drift-fates,
             lp-terminology-drift-placenames,
             lp-terminology-drift-creature-families,
+            lp-terminology-drift-questtitles,
             lp-textures-banners-format,
             lp-textures-banners-variants,
+            lp-textures-banners-coverage,
             lp-textures-banners-dimensions
         run: |
           rules="$VALIDATOR_RULES"
