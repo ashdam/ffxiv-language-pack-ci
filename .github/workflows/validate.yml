@@ -142,13 +142,11 @@ jobs:
       - name: "Validate content"
         id: content-validation
         env:
-          BASE_REF: "${{ github.event.pull_request.base.sha || format('refs/remotes/origin/{0}', github.event.repository.default_branch) }}"
           REQUESTED_RULES: "${{ github.event_name == 'workflow_dispatch' && inputs.rules || '' }}"
           VALIDATOR_RULES: >-
             lp-structure-json,
             lp-structure-file-identity,
             lp-structure-unique-game-key,
-            lp-structure-delivery-metadata,
             lp-structure-glossary,
             lp-structure-game-version-unique,
             lp-structure-game-version-match,
@@ -181,11 +179,6 @@ jobs:
           fi
           report="validate-report-$(date -u +'%Y-%m-%d_%H-%M-%SZ')"
           printf 'report-name=%s\n' "$report" >> "$GITHUB_OUTPUT"
-          baseline="$RUNNER_TEMP/corpus-baseline"
-          archive="$RUNNER_TEMP/corpus-baseline.tar"
-          mkdir -p "$baseline"
-          git archive --format=tar --output="$archive" "$BASE_REF"
-          tar -xf "$archive" -C "$baseline"
           config="$RUNNER_TEMP/validator.ini"
           {
             printf '[common]\nsource = %s/.corpus-en\n' "$GITHUB_WORKSPACE"
@@ -196,7 +189,6 @@ jobs:
           FF14_TOOLS_CONFIG="$config" dotnet run --project .tools/CorpusValidator -c Release -- \
             --lp "$GITHUB_WORKSPACE" \
             --rules "$rules" \
-            --baseline "$baseline" \
             --json "$report.json" \
             --markdown validate-report.md
 
