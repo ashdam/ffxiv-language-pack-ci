@@ -7,7 +7,7 @@ on:
         required: false
         type: string
     secrets:
-      CI_READ_TOKEN:
+      LOCALIZATION_READER_PRIVATE_KEY:
         required: true
       LOCALIZATION_WRITER_PRIVATE_KEY:
         required: true
@@ -41,26 +41,46 @@ jobs:
           [[ $(jq -er .repo pack/pack.json) == "$GITHUB_REPOSITORY" ]]
           [[ "$GITHUB_REPOSITORY" == */ffxiv-language-pack-"$language" ]]
           printf 'LANGUAGE=%s\n' "$language" >> "$GITHUB_ENV"
+      - name: Create the English corpus read token
+        id: corpus-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.LOCALIZATION_READER_CLIENT_ID }}
+          private-key: ${{ secrets.LOCALIZATION_READER_PRIVATE_KEY }}
+          owner: gubal-labs
+          repositories: ffxiv-corpus-en
+          permission-contents: read
+      - name: Create the dependency read token
+        id: read-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.LOCALIZATION_READER_CLIENT_ID }}
+          private-key: ${{ secrets.LOCALIZATION_READER_PRIVATE_KEY }}
+          owner: ashdam
+          repositories: |
+            corpus-extractor
+            ffxiv-game-sheets
+          permission-contents: read
       - name: Checkout the English corpus
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          repository: ashdam/ffxiv-corpus-en
+          repository: gubal-labs/ffxiv-corpus-en
           path: corpus-en
-          token: ${{ secrets.CI_READ_TOKEN }}
+          token: ${{ steps.corpus-token.outputs.token }}
           persist-credentials: false
       - name: Checkout the tools
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: ashdam/corpus-extractor
           path: Tools
-          token: ${{ secrets.CI_READ_TOKEN }}
+          token: ${{ steps.read-token.outputs.token }}
           persist-credentials: false
       - name: Checkout the game sheets
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: ashdam/ffxiv-game-sheets
           path: game-sheets
-          token: ${{ secrets.CI_READ_TOKEN }}
+          token: ${{ steps.read-token.outputs.token }}
           persist-credentials: false
       - name: Checkout shared actions
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
