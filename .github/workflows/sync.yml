@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   sync:
-    if: github.repository == 'ashdam/ffxiv-corpus-en' && github.ref == 'refs/heads/main'
+    if: github.repository == 'gubal-labs/ffxiv-corpus-en' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -210,7 +210,7 @@ jobs:
           commit-message: ${{ matrix.language == 'es-es' && 'Sincroniza el corpus con el original inglés' || 'Sync the corpus with the English source' }}
           title: ${{ matrix.language == 'es-es' && 'Sincroniza el corpus con el original inglés' || 'Sync the corpus with the English source' }}
           body: |
-            Sync corpus rows and the game version with the [English source](https://github.com/ashdam/ffxiv-corpus-en/commit/${{ github.sha }}).
+            Sync corpus rows and the game version with the [English source](https://github.com/gubal-labs/ffxiv-corpus-en/commit/${{ github.sha }}).
             Preserve existing translations and their source hashes.
             Update layout checks against the matching game sheets export.
 

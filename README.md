@@ -43,7 +43,7 @@ It commits `coverage.json`; this file must not trigger another release. Releases
 
 | Setting | Use |
 |---|---|
-| `CI_READ_TOKEN` | Reads Tools and game sheets. Required for release; validation can fall back to the workflow token. |
+| `LOCALIZATION_READER_CLIENT_ID`, `LOCALIZATION_READER_PRIVATE_KEY` | Authenticates the Reader App for the English corpus, Tools and game sheets in validation and release. |
 | `LOCALIZATION_WRITER_CLIENT_ID`, `LOCALIZATION_WRITER_PRIVATE_KEY` | Authenticates the Writer App to update coverage in the calling pack. |
 | `reader-client-id`, `LOCALIZATION_READER_PRIVATE_KEY` | Authenticates the Reader App for Tools and exported sheets. |
 | `writer-client-id`, `LOCALIZATION_WRITER_PRIVATE_KEY` | Authenticates the Writer App for language packs. |
