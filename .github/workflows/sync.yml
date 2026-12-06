@@ -39,6 +39,11 @@ jobs:
       run:
         shell: bash
     steps:
+      # The private corpus-en runner has about 15 GB free. The full pack needs more. Remove preinstalled tools that the job does not use.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h "$GITHUB_WORKSPACE"
       - name: Create dependency read token
         id: read-token
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
