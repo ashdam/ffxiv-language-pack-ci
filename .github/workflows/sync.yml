@@ -161,7 +161,7 @@ jobs:
           git -C pack read-tree --reset -u "$merged_tree"
           git -C pack reset --soft refs/remotes/origin/main
           unexpected=$(git -C pack diff --cached --name-only -- . \
-            ':!corpus/**' ':!inventory-exclusions.json' ':!layouts/**')
+            ':!corpus/**' ':!inventory-exclusions.json' ':!layouts/**' ':!glossary/**')
           if [[ -n "$unexpected" ]]; then
             printf 'Unexpected pending sync paths:\n%s\n' "$unexpected" >&2
             exit 1
@@ -181,6 +181,10 @@ jobs:
             if [[ -n $(git -C pack status --porcelain --untracked-files=all -- layouts/) ]]; then
               git -C pack reset --quiet HEAD -- layouts/
               printf 'layouts/**\n'
+            fi
+            if [[ -n $(git -C pack status --porcelain --untracked-files=all -- glossary/) ]]; then
+              git -C pack reset --quiet HEAD -- glossary/
+              printf 'glossary/**\n'
             fi
             printf 'SYNC_PATHS\n'
           } >> "$GITHUB_OUTPUT"
