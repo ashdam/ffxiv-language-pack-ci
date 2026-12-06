@@ -34,11 +34,6 @@ jobs:
       contents: "read"
       pull-requests: "write"
     steps:
-      # The full pack needs about 15 GB. Remove preinstalled tools that the job does not use.
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
-          df -h "$GITHUB_WORKSPACE"
       # Actions pinned by commit: a tag can be moved, a commit cannot.
       # The pull request is checked out as data. Nothing in it is executed: the script comes from
       # this repository.
