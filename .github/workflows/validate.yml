@@ -12,15 +12,19 @@ on:
         description: "Comma-separated rules for manual runs. Empty uses the CI rule list."
         required: false
         type: string
+      fork-pr:
+        description: "Open fork pull request to validate on the default branch."
+        type: string
         default: ""
+      publish-status:
+        type: boolean
+        default: false
     secrets:
       LOCALIZATION_READER_PRIVATE_KEY:
         required: true
 
-permissions: {}
-
 concurrency:
-  group: validate-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
+  group: validate-${{ github.repository }}-${{ inputs.fork-pr || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -30,17 +34,43 @@ jobs:
     defaults:
       run:
         shell: bash
-    permissions:
-      contents: "read"
-      pull-requests: "write"
+    env:
+      PACK_DIR: ${{ github.workspace }}
     steps:
+      - name: Resolve fork pull request
+        id: fork
+        if: inputs.fork-pr != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.fork-pr }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]]
+          [[ $PR_NUMBER =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" | jq -er \
+            --arg repo "$GITHUB_REPOSITORY" --arg branch "$DEFAULT_BRANCH" '
+              select(.state == "open" and (.draft | not) and .base.repo.full_name == $repo
+                and .base.ref == $branch and .head.repo.full_name != $repo)
+              | select((.base.sha | test("^[0-9a-f]{40}$")) and (.head.sha | test("^[0-9a-f]{40}$")))
+              | "base=\(.base.sha)\nhead=\(.head.sha)"
+            ' >> "$GITHUB_OUTPUT"
+
+      - name: Mark validation pending
+        if: inputs.publish-status && (github.event_name == 'pull_request' || steps.fork.outputs.head != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.fork.outputs.head || github.event.pull_request.head.sha }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f state=pending -f context=pack-validation \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+
       # Actions pinned by commit: a tag can be moved, a commit cannot.
-      # The pull request is checked out as data. Nothing in it is executed: the script comes from
-      # this repository.
       - name: "Checkout the language pack"
         uses: "actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09" # v5
         with:
-          ref: "${{ github.event.pull_request.head.sha || github.sha }}"
+          ref: "${{ steps.fork.outputs.base || github.event.pull_request.head.sha || github.sha }}"
           fetch-depth: 0
           persist-credentials: false
 
@@ -50,6 +80,41 @@ jobs:
           repository: "ashdam/ffxiv-language-pack-ci"
           path: ".ci"
           persist-credentials: false
+
+      - name: Prepare fork data
+        if: inputs.fork-pr != ''
+        env:
+          PR_NUMBER: ${{ inputs.fork-pr }}
+          BASE_SHA: ${{ steps.fork.outputs.base }}
+          HEAD_SHA: ${{ steps.fork.outputs.head }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/pull/$PR_NUMBER/merge"
+          merge_sha=$(git rev-parse FETCH_HEAD)
+          if [[ $(git show -s --format=%P "$merge_sha") != "$BASE_SHA $HEAD_SHA" ]]; then
+            echo 'The pull request changed. Validate its current revision.'
+            exit 1
+          fi
+
+          changes=$(mktemp)
+          trap 'rm -f -- "$changes"' EXIT
+          git diff --raw --no-abbrev --no-renames -z "$BASE_SHA" "$merge_sha" -- > "$changes"
+          while IFS= read -r -d '' entry && IFS= read -r -d '' path; do
+            read -r old_mode new_mode _old_blob _new_blob operation <<< "$entry"
+            if [[ ! $path =~ ^(corpus|glossary)/([A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.json$ ||
+                  ! $operation =~ ^[AMD]$ ||
+                  ! $old_mode =~ ^:(000000|100644)$ ||
+                  ! $new_mode =~ ^(000000|100644)$ ]]; then
+              printf 'Fork changes must be regular corpus or glossary JSON files. Rejected path: %q\n' "$path"
+              exit 1
+            fi
+          done < "$changes"
+
+          # Keep the fork data outside the build workspace.
+          pack="$RUNNER_TEMP/fork-pack"
+          mkdir -- "$pack"
+          git archive "$merge_sha" | tar -xf - -C "$pack"
+          printf 'PACK_DIR=%s\n' "$pack" >> "$GITHUB_ENV"
 
       - name: "Check path restrictions"
         if: github.event_name == 'pull_request'
@@ -91,7 +156,7 @@ jobs:
         env:
           EXPECTED_LANGUAGE: "${{ inputs.language }}"
         run: |
-          language=$(jq -er '.language | ascii_downcase' pack.json)
+          language=$(jq -er '.language | ascii_downcase' "$PACK_DIR/pack.json")
           [[ "$language" =~ ^[a-z]{2,3}(-[a-z0-9]{2,8})*$ ]]
           [[ -z "$EXPECTED_LANGUAGE" || "$EXPECTED_LANGUAGE" == "$language" ]]
           [[ $(jq -er .repo pack.json) == "$GITHUB_REPOSITORY" ]]
@@ -164,13 +229,14 @@ jobs:
       - name: "Validate content"
         id: content-validation
         env:
-          REQUESTED_RULES: "${{ github.event_name == 'workflow_dispatch' && inputs.rules || '' }}"
+          REQUESTED_RULES: "${{ github.event_name == 'workflow_dispatch' && inputs.fork-pr == '' && inputs.rules || '' }}"
           VALIDATOR_RULES: >-
             lp-structure-json,
             lp-structure-file-identity,
             lp-structure-unique-game-key,
             lp-structure-gameversion,
             lp-structure-row-alignment,
+            lp-structure-glossary,
             lp-inventory-exclusions,
             lp-structure-inventory-exclusion-hashes,
             lp-structure-inventory-excluded-translations,
@@ -191,6 +257,7 @@ jobs:
             lp-terminology-drift-fates,
             lp-terminology-drift-placenames,
             lp-terminology-drift-creature-families,
+            lp-terminology-drift-peoples,
             lp-terminology-drift-questtitles,
             lp-terminology-drift-classjobs,
             lp-puzzles-winebaud,
@@ -209,17 +276,19 @@ jobs:
           {
             printf '[common]\nsource = %s/.corpus-en\n' "$GITHUB_WORKSPACE"
             printf 'sheets = %s/.banner-metadata\n' "$GITHUB_WORKSPACE"
-            printf '[target.%s]\ndir = %s\n' "$LANGUAGE" "$GITHUB_WORKSPACE"
+            printf '[target.%s]\ndir = %s\n' "$LANGUAGE" "$PACK_DIR"
             printf '[CorpusExtractor]\nexcluded = %s/.corpus-en/config/excluded-rows.json\n' "$GITHUB_WORKSPACE"
           } > "$config"
-          FF14_TOOLS_CONFIG="$config" dotnet run --project .tools/CorpusValidator -c Release -- \
-            --lp "$GITHUB_WORKSPACE" \
-            --rules "$rules" \
-            --json "$report.json" \
-            --markdown validate-report.md
+          args=(--lp "$PACK_DIR" --rules "$rules" --json "$report.json" --markdown validate-report.md)
+          if [[ "$PACK_DIR" == "$GITHUB_WORKSPACE" ]]; then
+            FF14_TOOLS_CONFIG="$config" dotnet run --project .tools/CorpusValidator -c Release -- "${args[@]}"
+          else
+            FF14_TOOLS_CONFIG="$config" dotnet run --project .tools/CorpusValidator -c Release -- "${args[@]}" \
+              > "$RUNNER_TEMP/corpus-validator.log" 2>&1
+          fi
 
       - name: "Checkout the game sheets"
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || inputs.fork-pr != ''
         uses: "actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09"
         with:
           repository: "ashdam/ffxiv-game-sheets"
@@ -229,29 +298,32 @@ jobs:
           persist-credentials: false
 
       - name: "Set up Dalamud libraries"
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || inputs.fork-pr != ''
         uses: ./.ci/actions/setup-dalamud
 
       - name: "Build the pack"
         id: pack-build
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || inputs.fork-pr != ''
         run: |
           config="$RUNNER_TEMP/pack-builder.ini"
           build="$RUNNER_TEMP/pack-build"
           {
             printf '[common]\ngame = %s/.game-sheets\nsource = %s/.corpus-en\n' "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE"
-            printf '[target.%s]\ndir = %s\nout = %s/Gubal Library (%s)\n' "$LANGUAGE" "$GITHUB_WORKSPACE" "$build" "${LANGUAGE^^}"
+            printf '[target.%s]\ndir = %s\nout = %s/Gubal Library (%s)\n' "$LANGUAGE" "$PACK_DIR" "$build" "${LANGUAGE^^}"
             printf '[CorpusExtractor]\nexcluded = %s/.corpus-en/config/excluded-rows.json\n' "$GITHUB_WORKSPACE"
             printf '[PackBuilder]\ninventory = %s/.tools/LocalizationKit/LocalizationKit.csproj\n' "$GITHUB_WORKSPACE"
           } > "$config"
           export FF14_TOOLS_CONFIG="$config"
           mkdir -p "$build"
+          if [[ "$PACK_DIR" != "$GITHUB_WORKSPACE" ]]; then
+            exec > "$RUNNER_TEMP/pack-builder.log" 2>&1
+          fi
           dotnet run --project .tools/PackBuilder -c Release -- --language "$LANGUAGE"
           dotnet run --project .tools/PackBuilder -c Release -- --language "$LANGUAGE" --verify-pack-layouts "$build/${GITHUB_REPOSITORY##*/}.zip"
 
       - name: "Upload the JSON report"
         id: report-artifact
-        if: "always() && steps.content-validation.outputs.report-name != '' && hashFiles(format('{0}.json', steps.content-validation.outputs.report-name)) != ''"
+        if: "always() && inputs.fork-pr == '' && steps.content-validation.outputs.report-name != '' && hashFiles(format('{0}.json', steps.content-validation.outputs.report-name)) != ''"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.content-validation.outputs.report-name }}
@@ -293,3 +365,26 @@ jobs:
           if [ -s "$RUNNER_TEMP/validate-summary.md" ]; then
             gh pr comment "$PR" --body-file "$RUNNER_TEMP/validate-summary.md" --repo "$GITHUB_REPOSITORY"
           fi
+
+      - name: Publish validation status
+        if: ${{ !cancelled() && inputs.publish-status && (github.event_name == 'pull_request' || steps.fork.outputs.head != '') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.fork-pr || github.event.pull_request.number }}
+          HEAD_SHA: ${{ steps.fork.outputs.head || github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ steps.fork.outputs.base || github.event.pull_request.base.sha }}
+          RESULT: ${{ job.status }}
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          if ! jq -e --arg head "$HEAD_SHA" --arg base "$BASE_SHA" '
+            .state == "open" and .head.sha == $head and .base.sha == $base
+          ' <<< "$pr" >/dev/null; then
+            echo 'The pull request changed. Validate its current revision.'
+            exit 1
+          fi
+          state=failure
+          if [[ $RESULT == success ]]; then state=success; fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f state="$state" -f context=pack-validation \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
