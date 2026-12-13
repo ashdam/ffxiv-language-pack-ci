@@ -70,7 +70,9 @@ jobs:
           client-id: ${{ vars.LOCALIZATION_READER_CLIENT_ID }}
           private-key: ${{ secrets.LOCALIZATION_READER_PRIVATE_KEY }}
           owner: ashdam
-          repositories: corpus-extractor,ffxiv-game-sheets
+          repositories: |
+            corpus-extractor
+            ffxiv-game-sheets
           permission-contents: read
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -89,7 +91,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: ashdam/corpus-extractor
-          ref: f390f825e5aca525c7b1812dcca10d44a9ff0435
+          ref: 1bd893308ffbaf29bab60e4036c4c72f54aab1f9
           path: Tools
           token: ${{ steps.dependencies.outputs.token }}
           persist-credentials: false
@@ -105,12 +107,16 @@ jobs:
             dotnet publish "Tools/$tool" -c Release -o "bin/$tool" > "$RUNNER_TEMP/$tool.log" 2>&1
           done
           rm -rf source/.git sheets/.git
+          chmod -R a+rX bin source sheets
       - name: Extract the exact admitted tree
         id: snapshot
         env:
           REVISION: ${{ needs.classify.outputs.revision }}
           GIT_NO_LAZY_FETCH: '1'
-        run: python3 .ci/scripts/pack.py snapshot
+        run: |
+          python3 .ci/scripts/pack.py snapshot
+          chmod -R a+rX pack
+          rm -rf objects.git
       - name: Validate and verify package offline
         env:
           REQUESTED_RULES: ${{ inputs.rules }}

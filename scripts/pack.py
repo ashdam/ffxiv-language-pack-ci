@@ -40,9 +40,13 @@ def role(pr):
     if pr["head"]["repo"]["full_name"] != repo:
         return "external"
     login = pr["user"]["login"]
-    if login == env.get("SYNC_BOT") and pr["head"]["ref"] == "sync/corpus-en":
+    if login == env.get("SYNC_BOT") == env["GITHUB_ACTOR"] and pr["head"]["ref"] == "sync/corpus-en":
         return "write"
-    return api("collaborators/" + quote(login, safe="") + "/permission")["permission"]
+    permissions = [api("collaborators/" + quote(user, safe="") + "/permission")["permission"]
+                   for user in {login, env["GITHUB_ACTOR"]}]
+    if all(p in ("maintain", "admin") for p in permissions):
+        return "maintain"
+    return "write" if all(p in ("write", "maintain", "admin") for p in permissions) else "external"
 
 
 def fetch(ref, blobs=False):
@@ -65,12 +69,17 @@ def classify(pr):
     live = api(f"pulls/{pr['number']}")
     require(current(live, base, head))
     merge = fetch(f"refs/pull/{int(pr['number'])}/merge")
-    require(git(objects, "show", "-s", "--format=%P", merge).decode().split() == [base, head])
+    require(git(objects, "rev-list", "--parents", "-n", "1", merge).decode().split() == [merge, base, head])
     paths = list(changed(objects, base, merge, True))
     require(len(paths) <= 20000)
     access = role(live)
     # Evaluate every path even after the first path requiring a build.
-    required = [admit(p, access) for p in paths]
+    try:
+        required = [admit(p, access) for p in paths]
+    except ValueError:
+        print("Rejected change. Use regular pack data or documentation. Coverage is generated. "
+              "Fork data must be corpus or glossary JSON.")
+        raise
     output(required=str(any(required)).lower(), revision=merge)
 
 
@@ -134,13 +143,11 @@ def report(pr):
     live = api(f"pulls/{number}")
     latest = next((s for s in api(f"commits/{head}/status")["statuses"]
                    if s["context"] == "pack-validation"), None)
-    if latest and latest["target_url"] != run_url() and passed:
+    if latest and latest["target_url"] != run_url():
         raise ValueError("Superseded validation")
     if live["head"]["sha"] != head:
         return
     fresh = current(live, base, head) and api("git/ref/heads/main")["object"]["sha"] == base
-    if live["base"]["ref"] == "main" and live["base"]["sha"] != base:
-        raise ValueError("Base changed")
     if passed and fresh and latest and latest["state"] == "pending":
         result = "success"
         message = "Validation passed" if env["REQUIRED"] == "true" else "Data validation not required"
@@ -149,7 +156,8 @@ def report(pr):
         message = "Validation failed or revision unavailable"
     status(head, result, message)
     if fresh:
-        body = f"{message} for {head[:12]}. [Summary and JSON report]({run_url()})"
+        label = "Summary and JSON report" if env["VALIDATED"] in ("success", "failure") else "Run details"
+        body = f"{message} for {head[:12]}. [{label}]({run_url()})"
         api(f"issues/{number}/comments", body=body)
     require(result == "success")
 

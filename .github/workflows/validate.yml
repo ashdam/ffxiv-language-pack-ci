@@ -1,3 +1,4 @@
+# Compatibility for callers still using the original pull_request interface.
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 name: "Validate"
 
@@ -78,6 +79,7 @@ jobs:
         uses: "actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09" # v5
         with:
           repository: "ashdam/ffxiv-language-pack-ci"
+          ref: ${{ job.workflow_sha }}
           path: ".ci"
           persist-credentials: false
 
@@ -198,7 +200,7 @@ jobs:
         uses: "actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09"
         with:
           repository: "ashdam/corpus-extractor"
-          ref: "main"
+          ref: a5e8dfc0819e0ea44e7c548e6d5346988bd2b326
           path: ".tools"
           token: "${{ steps.read-token.outputs.token }}"
           persist-credentials: false

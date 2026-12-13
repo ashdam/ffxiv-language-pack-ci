@@ -61,7 +61,7 @@ def project(pack, runs, language, code, manual):
     seen = set()
     for run in runs:
         name = run["Name"].removeprefix(f"[{language}]").split()[0]
-        if name not in RULES:
+        if name not in RULES and not (manual and name in ("lp-structure-glossary", "lp-terminology-drift-peoples")):
             name = "additional-rule"
         seen.add(name)
         rule = {"rule": name, "ran": run["Ran"] is True,

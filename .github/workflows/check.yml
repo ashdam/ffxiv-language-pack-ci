@@ -25,6 +25,7 @@ jobs:
         run: |
           # v1.7.12 predates the GitHub.com reusable job identity fields.
           "$RUNNER_TEMP/actionlint" -ignore 'property "workflow_sha" is not defined in object type' .github/workflows/*.yml
+          bash -n scripts/sandbox.sh
           python3 -m unittest discover -s tests -v
       - name: Verify the actual container restrictions
         env:

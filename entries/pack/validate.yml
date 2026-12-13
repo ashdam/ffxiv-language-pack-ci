@@ -1,0 +1,23 @@
+name: Validate
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
+  workflow_dispatch:
+    inputs:
+      rules:
+        description: Comma-separated rules for the selected branch. Empty uses the CI rules.
+        type: string
+        default: ''
+permissions: {}
+jobs:
+  validate-pack:
+    uses: ashdam/ffxiv-language-pack-ci/.github/workflows/validate-pack.yml@CI_SHA
+    with:
+      rules: ${{ inputs.rules || '' }}
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    secrets:
+      LOCALIZATION_READER_PRIVATE_KEY: ${{ secrets.LOCALIZATION_READER_PRIVATE_KEY }}

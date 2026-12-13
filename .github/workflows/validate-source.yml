@@ -10,25 +10,11 @@ permissions:
 
 jobs:
   classify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
     permissions:
       contents: read
-    outputs:
-      required: ${{ steps.paths.outputs.required }}
-    steps:
-      - name: Load trusted CI
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          repository: ashdam/ffxiv-language-pack-ci
-          ref: ${{ job.workflow_sha }}
-          path: .ci
-          persist-credentials: false
-      - id: paths
-        env:
-          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          GH_TOKEN: ${{ github.token }}
-        run: python3 .ci/scripts/policy.py source
+    uses: ./.github/workflows/classify.yml
+    with:
+      kind: source
 
   validate:
     needs: classify
@@ -70,7 +56,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: ashdam/corpus-extractor
-          ref: f390f825e5aca525c7b1812dcca10d44a9ff0435
+          ref: 1bd893308ffbaf29bab60e4036c4c72f54aab1f9
           path: Tools
           token: ${{ steps.read-token.outputs.token }}
           persist-credentials: false

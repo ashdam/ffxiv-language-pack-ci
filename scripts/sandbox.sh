@@ -53,6 +53,7 @@ excluded = /work/source/config/excluded-rows.json
 [PackBuilder]
 inventory = /tools/LocalizationKit/LocalizationKit.dll
 EOF
+chmod 644 bin/tools.ini
 rules=$(paste -sd, .ci/config/pack.txt)
 if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -n "${REQUESTED_RULES//[[:space:]]/}" ]]; then
   rules=$REQUESTED_RULES

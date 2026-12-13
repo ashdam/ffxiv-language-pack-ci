@@ -9,7 +9,7 @@ from pathlib import Path
 PACK = r"ashdam/ffxiv-language-pack-(es-es|it|pl|pt-br)"
 SHA = r"[0-9a-f]{40}"
 DATA = r"(corpus|glossary)/([A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.json"
-CONTROLLED = r"(fonts/.*\.(fdt|tex)|layouts/.*\.json|ui/.*\.(tex|png)|pack\.json|inventory-exclusions\.json|gubal-validator/.*\.json)"
+CONTROLLED = r"(fonts/.*\.(fdt|tex)|layouts/.*\.json|ui/.*\.(tex|png)|pack\.json|inventory-exclusions\.json|glossary/[^/]+\.md|gubal-validator/.*\.json)"
 DOC = r"((README|LICENSE)(\.md|\.txt)?|docs/.*\.(md|txt|png))"
 
 
@@ -76,6 +76,7 @@ def output(**values):
 
 
 def classify(kind):
+    require(kind in ("source", "release", "sync"))
     env = os.environ
     if env["GITHUB_EVENT_NAME"] not in ("pull_request", "push"):
         return True
