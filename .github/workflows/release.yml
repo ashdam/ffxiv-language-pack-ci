@@ -16,7 +16,31 @@ concurrency:
   group: release-${{ github.repository }}
   cancel-in-progress: false
 jobs:
+  classify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      required: ${{ steps.paths.outputs.required }}
+    steps:
+      - name: Load trusted CI
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: ashdam/ffxiv-language-pack-ci
+          ref: ${{ job.workflow_sha }}
+          path: .ci
+          persist-credentials: false
+      - id: paths
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .ci/scripts/policy.py release
+
   release:
+    needs: classify
+    if: needs.classify.outputs.required == 'true' && github.ref == 'refs/heads/main'
+    timeout-minutes: 60
     name: Build and publish the pack
     runs-on: ubuntu-latest
     defaults:
@@ -72,6 +96,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: ashdam/corpus-extractor
+          ref: f390f825e5aca525c7b1812dcca10d44a9ff0435
           path: Tools
           token: ${{ steps.read-token.outputs.token }}
           persist-credentials: false
@@ -86,6 +111,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: ashdam/ffxiv-language-pack-ci
+          ref: ${{ job.workflow_sha }}
           path: .ci
           persist-credentials: false
       - name: Set up .NET
@@ -121,25 +147,7 @@ jobs:
           manifest=$(jq -er '.manifestPath | select(type == "string" and length > 0)' "$stamp")
           [[ $(realpath "$zip") == "$GITHUB_WORKSPACE/build/${GITHUB_REPOSITORY##*/}.zip" ]]
           [[ $(realpath "$manifest") == "$GITHUB_WORKSPACE/build/${GITHUB_REPOSITORY##*/}.release/gubal-manifest.json" ]]
-          python3 - "$zip" "$manifest" <<'PY'
-          import json
-          import os
-          import sys
-          import zipfile
-
-          archive_path, manifest_path = sys.argv[1:]
-          with open(manifest_path, encoding="utf-8") as stream:
-              published = json.load(stream)
-          with zipfile.ZipFile(archive_path) as archive:
-              embedded = json.loads(archive.read("gubal-manifest.json"))
-              sizes = {"downloadBytes": os.path.getsize(archive_path),
-                       "installedBytes": sum(entry.file_size for entry in archive.infolist())}
-          for key, value in sizes.items():
-              if value <= 0 or type(published.get(key)) is not int or published.pop(key) != value:
-                  raise SystemExit(f"Invalid {key} in the published pack manifest")
-          if published != embedded:
-              raise SystemExit("The published manifest does not match the archive")
-          PY
+          python3 .ci/scripts/manifest.py "$zip" "$manifest"
           tag=$(jq -er '.gameVersion + "_" + .translationVersion' "$manifest")
           [[ "$tag" =~ ^[0-9][0-9._-]*$ ]]
           [[ $(jq -er .tag "$stamp") == "$tag" ]]

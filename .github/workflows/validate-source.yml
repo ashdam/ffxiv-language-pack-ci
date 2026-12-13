@@ -1,0 +1,131 @@
+name: Validate source
+on:
+  workflow_call:
+    secrets:
+      LOCALIZATION_READER_PRIVATE_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  classify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      required: ${{ steps.paths.outputs.required }}
+    steps:
+      - name: Load trusted CI
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: ashdam/ffxiv-language-pack-ci
+          ref: ${{ job.workflow_sha }}
+          path: .ci
+          persist-credentials: false
+      - id: paths
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .ci/scripts/policy.py source
+
+  validate:
+    needs: classify
+    if: needs.classify.outputs.required == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Load trusted CI
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: ashdam/ffxiv-language-pack-ci
+          ref: ${{ job.workflow_sha }}
+          path: .ci
+          persist-credentials: false
+      - name: Checkout the English source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          path: corpus-en
+          persist-credentials: false
+
+      - name: Create dependency read token
+        id: read-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.LOCALIZATION_READER_CLIENT_ID }}
+          private-key: ${{ secrets.LOCALIZATION_READER_PRIVATE_KEY }}
+          owner: ashdam
+          repositories: corpus-extractor
+          permission-contents: read
+
+      - name: Checkout the tools
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          repository: ashdam/corpus-extractor
+          ref: f390f825e5aca525c7b1812dcca10d44a9ff0435
+          path: Tools
+          token: ${{ steps.read-token.outputs.token }}
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: 10.0.402
+
+      - name: Validate the source corpus
+        run: |
+          VALIDATOR_RULES=$(paste -sd, .ci/config/source.txt)
+          dotnet run --project Tools/CorpusValidator -c Release -- \
+            --corpus "$GITHUB_WORKSPACE/corpus-en" \
+            --rules "$VALIDATOR_RULES" \
+            --json "$RUNNER_TEMP/corpus-validation.json" \
+            --markdown "$RUNNER_TEMP/corpus-validation.md"
+
+      - name: Upload the validation report
+        id: report-artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: corpus-validation
+          path: ${{ runner.temp }}/corpus-validation.json
+          if-no-files-found: ignore
+
+      - name: Report the result
+        if: always()
+        env:
+          ARTIFACT_URL: ${{ steps.report-artifact.outputs.artifact-url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          summary="$RUNNER_TEMP/corpus-validation-summary.md"
+          report="$RUNNER_TEMP/corpus-validation.md"
+          if [[ -s "$report" ]]; then
+            awk '/^\|/ { print }' "$report" > "$summary"
+            cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'The validator did not produce a report.\n' > "$summary"
+            cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -n "$ARTIFACT_URL" ]]; then
+            printf '\n[Full report (ZIP)](%s)\n' "$ARTIFACT_URL" >> "$summary"
+            printf '\n[Full report (ZIP)](%s)\n' "$ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          printf '\n[Actions run](%s)\n' "$RUN_URL" >> "$summary"
+
+      - name: Comment the result
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [[ -s "$RUNNER_TEMP/corpus-validation-summary.md" ]]; then
+            gh pr comment "$PR" --body-file "$RUNNER_TEMP/corpus-validation-summary.md" --repo "$GITHUB_REPOSITORY"
+          fi

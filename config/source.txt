@@ -1,0 +1,8 @@
+corpus-structure-json
+corpus-structure-file-identity
+corpus-structure-unique-game-key
+corpus-structure-gameversion
+corpus-structure-source-exclusions
+corpus-structure-gender-overrides
+corpus-structure-glossary
+corpus-macros-syntax

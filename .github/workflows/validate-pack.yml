@@ -1,0 +1,150 @@
+name: Validate pack
+on:
+  workflow_call:
+    inputs:
+      rules:
+        type: string
+        default: ''
+    secrets:
+      LOCALIZATION_READER_PRIVATE_KEY:
+        required: true
+permissions: {}
+concurrency:
+  group: pack-validation-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  classify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    outputs:
+      required: ${{ steps.paths.outputs.required }}
+      revision: ${{ steps.paths.outputs.revision }}
+    steps:
+      - name: Load trusted CI
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: ashdam/ffxiv-language-pack-ci
+          ref: ${{ job.workflow_sha }}
+          path: .ci
+          persist-credentials: false
+      - id: paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYNC_BOT: ${{ vars.LOCALIZATION_WRITER_LOGIN }}
+        run: python3 .ci/scripts/pack.py classify
+
+  validate:
+    needs: classify
+    if: needs.classify.outputs.required == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    steps:
+      - name: Load trusted CI
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: ashdam/ffxiv-language-pack-ci
+          ref: ${{ job.workflow_sha }}
+          path: .ci
+          persist-credentials: false
+      - name: Reserve space for game data
+        run: sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+      - name: Create corpus token
+        id: corpus
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          client-id: ${{ vars.LOCALIZATION_READER_CLIENT_ID }}
+          private-key: ${{ secrets.LOCALIZATION_READER_PRIVATE_KEY }}
+          owner: gubal-labs
+          repositories: ffxiv-corpus-en
+          permission-contents: read
+      - name: Create dependency token
+        id: dependencies
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          client-id: ${{ vars.LOCALIZATION_READER_CLIENT_ID }}
+          private-key: ${{ secrets.LOCALIZATION_READER_PRIVATE_KEY }}
+          owner: ashdam
+          repositories: corpus-extractor,ffxiv-game-sheets
+          permission-contents: read
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: gubal-labs/ffxiv-corpus-en
+          ref: main
+          path: source
+          token: ${{ steps.corpus.outputs.token }}
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: ashdam/ffxiv-game-sheets
+          ref: main
+          path: sheets
+          token: ${{ steps.dependencies.outputs.token }}
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: ashdam/corpus-extractor
+          ref: f390f825e5aca525c7b1812dcca10d44a9ff0435
+          path: Tools
+          token: ${{ steps.dependencies.outputs.token }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: 10.0.402
+      - uses: ./.ci/actions/setup-dalamud
+      - name: Prepare offline binaries and reference data
+        shell: bash
+        run: |
+          jq -es '.[0].exportId and .[0].exportId == .[1].exportId and .[0].gameVersion == .[1].gameVersion' source/source-sync.json sheets/source-sync.json >/dev/null
+          for tool in CorpusValidator LocalizationKit PackBuilder; do
+            dotnet publish "Tools/$tool" -c Release -o "bin/$tool" > "$RUNNER_TEMP/$tool.log" 2>&1
+          done
+          rm -rf source/.git sheets/.git
+      - name: Extract the exact admitted tree
+        id: snapshot
+        env:
+          REVISION: ${{ needs.classify.outputs.revision }}
+          GIT_NO_LAZY_FETCH: '1'
+        run: python3 .ci/scripts/pack.py snapshot
+      - name: Validate and verify package offline
+        env:
+          REQUESTED_RULES: ${{ inputs.rules }}
+          LANGUAGE: ${{ steps.snapshot.outputs.language }}
+        run: bash .ci/scripts/sandbox.sh "$LANGUAGE"
+      - name: Upload public findings
+        if: "!cancelled() && hashFiles('validation.json') != ''"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pack-validation-${{ github.run_attempt }}
+          path: validation.json
+          if-no-files-found: error
+
+  report:
+    needs: [classify, validate]
+    if: always() && github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - name: Load trusted CI
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: ashdam/ffxiv-language-pack-ci
+          ref: ${{ job.workflow_sha }}
+          path: .ci
+          persist-credentials: false
+      - name: Publish revision status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLASSIFIED: ${{ needs.classify.result }}
+          REQUIRED: ${{ needs.classify.outputs.required }}
+          VALIDATED: ${{ needs.validate.result }}
+        run: python3 .ci/scripts/pack.py report
