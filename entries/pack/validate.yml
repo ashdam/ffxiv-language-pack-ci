@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       rules:
-        description: Comma-separated rules for the selected branch. Empty uses the CI rules.
+        description: Additional rules for the selected branch, separated by commas. All required rules always run.
         type: string
         default: ''
 permissions: {}

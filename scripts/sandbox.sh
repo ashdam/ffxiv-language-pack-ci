@@ -56,7 +56,7 @@ EOF
 chmod 644 bin/tools.ini
 rules=$(paste -sd, .ci/config/pack.txt)
 if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -n "${REQUESTED_RULES//[[:space:]]/}" ]]; then
-  rules=$REQUESTED_RULES
+  rules+=",$REQUESTED_RULES"
 fi
 [[ ${#rules} -le 4096 && "$rules" =~ ^[a-zA-Z0-9,*\ -]+$ ]]
 # Only the fixed JSON stream leaves the container. Discard console output, including exceptions.
@@ -66,10 +66,9 @@ isolate bash -c '
   rc=$?
   cat /work/report.json || exit 40
   ((rc == 0)) || exit 40
-  [[ "$3" == workflow_dispatch ]] && exit 0
   dotnet /tools/PackBuilder/PackBuilder.dll --language "$1" >/dev/null 2>&1 || exit 41
   dotnet /tools/PackBuilder/PackBuilder.dll --language "$1" --verify-pack-layouts "/work/build/ffxiv-language-pack-$1.zip" >/dev/null 2>&1 || exit 42
-' validate "$1" "$rules" "$GITHUB_EVENT_NAME" 2>/dev/null | head -c 67108865 > "$RUNNER_TEMP/raw.json"
+' validate "$1" "$rules" 2>/dev/null | head -c 67108865 > "$RUNNER_TEMP/raw.json"
 rc=$?
 set -e
 python3 .ci/scripts/report.py "$RUNNER_TEMP/raw.json" "$rc" "$1"
