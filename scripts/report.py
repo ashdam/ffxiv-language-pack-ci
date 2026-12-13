@@ -55,8 +55,8 @@ def finding(pack, item):
 def project(pack, runs, language, code, manual):
     require(code in (0, 40, 41, 42) and runs)
     report = {"validator": "failed" if code == 40 else "passed",
-              "packBuilder": "skipped" if manual or code == 40 else "failed" if code == 41 else "passed",
-              "layouts": "skipped" if manual or code in (40, 41) else "failed" if code == 42 else "passed",
+              "packBuilder": "skipped" if code == 40 else "failed" if code == 41 else "passed",
+              "layouts": "skipped" if code in (40, 41) else "failed" if code == 42 else "passed",
               "rules": []}
     seen = set()
     for run in runs:
@@ -69,7 +69,7 @@ def project(pack, runs, language, code, manual):
         for field in ("Findings", "NotChecked"):
             rule[field] = [finding(pack, item) for item in run[field]]
         report["rules"].append(rule)
-    if not manual and code == 0:
+    if code == 0:
         require(seen >= set(RULES))
     return report
 
