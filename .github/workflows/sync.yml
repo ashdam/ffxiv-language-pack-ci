@@ -20,13 +20,20 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: sync-language-packs
-  cancel-in-progress: false
-
 jobs:
+  classify:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/classify.yml
+    with:
+      kind: sync
+
   sync:
-    if: github.repository == 'gubal-labs/ffxiv-corpus-en' && github.ref == 'refs/heads/main'
+    needs: classify
+    concurrency:
+      group: sync-language-packs-${{ matrix.language }}
+      cancel-in-progress: false
+    if: needs.classify.outputs.required == 'true' && github.repository == 'gubal-labs/ffxiv-corpus-en' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -101,7 +108,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: ashdam/corpus-extractor
-          ref: main
+          ref: 1bd893308ffbaf29bab60e4036c4c72f54aab1f9
           path: Tools
           token: ${{ steps.read-token.outputs.token }}
           persist-credentials: false
@@ -131,7 +138,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           repository: ashdam/ffxiv-language-pack-ci
-          ref: main
+          ref: ${{ job.workflow_sha }}
           path: .ci
           persist-credentials: false
 

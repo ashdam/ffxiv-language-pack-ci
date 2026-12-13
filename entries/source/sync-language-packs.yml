@@ -1,0 +1,30 @@
+name: Sync language packs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/validate.yml
+    secrets:
+      LOCALIZATION_READER_PRIVATE_KEY: ${{ secrets.LOCALIZATION_READER_PRIVATE_KEY }}
+
+  sync:
+    needs: validate
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.validate.result == 'success') }}
+    uses: ashdam/ffxiv-language-pack-ci/.github/workflows/sync.yml@CI_SHA
+    with:
+      reader-client-id: ${{ vars.LOCALIZATION_READER_CLIENT_ID }}
+      writer-client-id: ${{ vars.LOCALIZATION_WRITER_CLIENT_ID }}
+    secrets:
+      LOCALIZATION_READER_PRIVATE_KEY: ${{ secrets.LOCALIZATION_READER_PRIVATE_KEY }}
+      LOCALIZATION_WRITER_PRIVATE_KEY: ${{ secrets.LOCALIZATION_WRITER_PRIVATE_KEY }}

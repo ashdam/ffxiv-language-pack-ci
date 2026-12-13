@@ -1,53 +1,25 @@
-# ffxiv-language-pack-ci
+# Shared localization CI
 
-Shared Linux workflows for FFXIV language packs.
+The templates in `entries/` call this repository at one immutable commit. Each reusable job checks out its scripts at `job.workflow_sha` on GitHub.com. The private tools are pinned separately. English source and game data track the current export. Validation checks their export IDs and game versions before building.
 
-| Workflow | Use |
-|---|---|
-| `validate.yml` | Validates LP data on pull requests and manual runs. Checks changed paths and optional ULD layouts on pull requests. |
-| `release.yml` | Checks source sync, builds and publishes the pack, then commits coverage. |
-| `sync.yml` | Syncs each pack and keeps its PR in draft until the full pack builds. |
-| `check.yml` | Runs actionlint and checks the shared Dalamud setup. |
+## Workflows
 
-## Setup
+- `validate-pack.yml` handles internal and fork PRs targeting main. It posts a pending `pack-validation` on the event head, checks the live PR and both parents of the merge ref, and classifies a NUL-delimited tree diff with renames disabled. An admitted documentation change needs no Reader key or pack checkout. Draft, missing merge, changed revision and rejected paths cannot pass. Update the branch after a base change. Closing and reopening a PR retriggers validation.
+- `scripts/policy.py` defines admission and path filters. Both origins can edit regular corpus and glossary JSON and explicit docs. Same-repository changes to fonts, UI, layouts, metadata, glossary notes and validator reviews require write access. CI changes require maintainer authorization and independent owner review. Every PR change to coverage is rejected. Unknown paths fail closed.
+- The validation job publishes three trusted .NET tools before extracting data. It reads the exact merge tree with Git plumbing, without filters, hooks, archives or a working checkout. Limits are 30,000 files, 96 MiB per file, 22 GiB total and 20,000 changes. The non-root container has no network, credentials or Docker socket. Inputs are read-only and scratch is a 26 GiB loop filesystem. Only the bounded JSON stream and exit code return to the runner. No public private-data caches are used.
+- `config/pack.txt` lists the 32 required rules. PackBuilder counts coverage with the precompiled LocalizationKit DLL, builds the ZIP and checks its ULDs. Manual dispatch validates the selected branch with optional comma-separated rules and skips packaging. Manual runs cannot set a PR status. The public JSON retains findings, unchecked entries, severity, rule guidance and locations verifiable against public files. It omits free text, dependencies, hashes and unverifiable identifiers. A missing, malformed or oversized report blocks success.
+- `validate-source.yml` keeps the eight source rules and full private reports. The source caller accepts PRs, dispatch and workflow calls. Manual sync calls validation first. `sync.yml` preserves draft PRs, conflict handling and the full build before the Writer App marks each PR ready. Protect `sync/corpus-en` against unauthorized updates. The baseline workflow does not enable auto-merge itself. Preserve any separately authorized sync automation.
+- `classify.yml` reads before/after trees, including deletions and multi-commit pushes. Missing revisions fail closed. Only source corpus JSON, top-level glossary JSON and source-sync.json trigger automatic sync. Glossary, documentation and coverage pushes never start a release by themselves. PackBuilder does not distribute glossary files. Manual release on main bypasses filtering. Release retains strict sync, full builds, layout checks, provenance, ZIP/manifest checks, notes, tags and the Writer coverage commit.
 
-Each pack defines its triggers and calls the reusable workflows in this repository's `.github/workflows/`.
-Pack identity comes from `pack.json`. The optional `language` input checks an expected language.
+## Activation and rollback
 
-## Validation
+1. Review and land the Tools change first. If squashed, replace the Tools SHA in the four new or updated workflows with the reachable reviewed commit. Keep the legacy validator on its previous compatible toolchain until retired. Check the CI repository with `python3 -m unittest discover -s tests -v` and the Check workflows job. Its Docker probe requires a Linux runner with mount privileges. Actionlint 1.7.12 has one narrow compatibility exception for the documented [job context](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context).
+2. Existing callers reference main. Before merging shared changes, pin any still-live callers to their previous shared revision to prevent early rollout. Retain the old `validate.yml` until all four have migrated. Use the reviewed shared commit in a clean checkout. Run `python3 scripts/entries.py ../ffxiv-language-pack-pl` and inspect the diff. Use `--check` to verify pins and contents. The same command accepts multiple pack and source checkout paths.
+3. Verify reusable workflow access across both owners and repository Actions policies. GitHub's [public repository policy](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target) can block the trigger. Keep existing settings until owner approval. If blocked, retain the previous manual fork workflow while reviewing an isolated pilot or a trusted workflow_run relay that independently fetches the PR and consumes no untrusted artifacts.
+4. Configure `LOCALIZATION_READER_CLIENT_ID` and `LOCALIZATION_READER_PRIVATE_KEY` for read-only access to the private corpus, tools and game sheets. Configure `LOCALIZATION_WRITER_CLIENT_ID` and `LOCALIZATION_WRITER_PRIVATE_KEY` for source sync and pack coverage only. Set the pack variable `LOCALIZATION_WRITER_LOGIN` to the exact Writer bot login including [bot]. Restrict write access and workflow dispatch to trusted collaborators. Never give contributors access to Reader secrets.
+5. Before activation require up-to-date branches, code owner review for workflows, restricted bypass and `pack-validation` from GitHub Actions. Verify no other workflow can publish the context. Keep linguistic review. Test PL on an approved default branch with an internal PR and an independent non-writer fork, including stale, denied and cancelled cases. A feature-branch edit alone cannot exercise the new trigger. Verify sync PR event delivery and old required checks before switching. Only after acceptance deploy identical ES, IT and PT-BR callers. Test the private source caller separately.
+6. Roll back by restoring the prior caller commits, required checks and policy together. Keep the old workflows reachable until open PRs have rerun. Do not dispatch a release to test a migration.
 
-CorpusValidator checks corpus structure, content and metadata. PackBuilder checks optional ULD layouts against game files.
-The explicit rule list in `validate.yml` checks LP structure, source alignment, metadata, glossary files,
-review files, macro syntax, speaker labels, icons, FATE name references, place names and banner textures.
-Other linguistic and heuristic rules are not selected.
-Tools is read from `main` and must support the selected rule names and parameters.
+## Dependency updates
 
-For manual validation, add `workflow_dispatch` to the pack's validation workflow and pass its optional
-`rules` string input to this workflow. Select the LP branch with **Use workflow from** in GitHub Actions.
-Use comma-separated rule names, such as `lp-terminology-drift-fates,lp-terminology-drift-placenames`.
-An empty value uses the CI rule list. Pull requests always use the CI rule list.
-Manual runs validate the full selected branch. Baseline checks compare it with the repository's default branch.
-Path restrictions, ULD layout validation and PR comments run only for pull requests. Validation does not modify LP files.
-
-Banner variants and dimensions use `metadata/banner-textures.json` and `ffxivgame.ver` from game-sheets.
-The workflow sets `sheets` under `[common]` in its generated `tools.ini`. No installed game is required.
-Changed data files must be regular and non-executable.
-The run summary and PR comment show the results table and a link to the complete JSON report as a ZIP artifact.
-
-## Publication
-
-Release checks source sync, builds the pack and publishes it through GitHub Actions.
-It commits `coverage.json`; this file must not trigger another release. Releases for one pack run sequentially.
-
-## Dependencies and permissions
-
-| Setting | Use |
-|---|---|
-| `LOCALIZATION_READER_CLIENT_ID`, `LOCALIZATION_READER_PRIVATE_KEY` | Authenticates the Reader App for the English corpus, Tools and game sheets in validation and release. |
-| `LOCALIZATION_WRITER_CLIENT_ID`, `LOCALIZATION_WRITER_PRIVATE_KEY` | Authenticates the Writer App to update coverage in the calling pack. |
-| `reader-client-id`, `LOCALIZATION_READER_PRIVATE_KEY` | Authenticates the Reader App for Tools and exported sheets. |
-| `writer-client-id`, `LOCALIZATION_WRITER_PRIVATE_KEY` | Authenticates the Writer App for language packs. |
-
-Set the sync App credentials in the source repository and the release Writer credentials in each pack repository.
-Sync opens a draft PR before the build and marks it ready only after the sync and full pack checks pass. Write tokens cover one pack.
-Fix layouts in `sync/corpus-en` and rerun sync. Pending corpus, exclusion and layout changes are preserved; merge conflicts stop the run.
+Update the pinned Tools commits together, compare `CorpusValidator --rule-list` with both lists, verify the runtime image digest and the Dalamud checksum, then rerun the gates. Re-render callers after the final shared commit. Use synthetic data for public CI tests. Never upload local validation logs, private snapshots or release intermediates.
