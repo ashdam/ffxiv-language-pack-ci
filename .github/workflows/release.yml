@@ -82,7 +82,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: ashdam/corpus-extractor
-          ref: 1bd893308ffbaf29bab60e4036c4c72f54aab1f9
+          ref: c8f1efc986a478059b735f5e9c6c800bf0eef20e
           path: Tools
           token: ${{ steps.read-token.outputs.token }}
           persist-credentials: false

@@ -10,6 +10,7 @@ from policy import require, safe
 
 RULES = (Path(__file__).resolve().parents[1] / "config/pack.txt").read_text().split()
 HELP = {
+    "gv-structure-falsepositivereviews": "Check the review file. CorpusValidator --clean-reviews sorts reviews and removes obsolete entries.",
     "macros": "Check the macro name, arguments, delimiters and icons against the source.",
     "structure": "Check the JSON schema, game version, row keys and hashes. Run target sync.",
     "inventory": "Review inventory exclusions and remove excluded translations.",
@@ -65,7 +66,16 @@ def project(pack, runs, language, code, manual):
             name = "additional-rule"
         seen.add(name)
         rule = {"rule": name, "ran": run["Ran"] is True,
-                "guidance": HELP.get(name.split("-")[1], "Review the selected rule and its inputs.")}
+                "guidance": HELP.get(name) or HELP.get(name.split("-")[1], "Review the selected rule and its inputs.")}
+        if name == "gv-structure-falsepositivereviews":
+            counts = run.get("ObsoleteReviewsByRule", {})
+            require(isinstance(counts, dict))
+            allowed = set(RULES)
+            if manual:
+                allowed.add("lp-terminology-drift-peoples")
+            require(all(key in allowed and type(n) is int and 0 < n <= 10000000 for key, n in counts.items()))
+            rule["sortRequired"] = run.get("ReviewSortRequired") is True
+            rule["obsoleteReviewsByRule"] = counts
         for field in ("Findings", "NotChecked"):
             rule[field] = [finding(pack, item) for item in run[field]]
         report["rules"].append(rule)
@@ -85,6 +95,13 @@ def publish(raw, code, language):
             errors = sum(f["severity"] == "error" for f in rule["Findings"])
             print(f"|{rule['rule']}|{rule['ran']}|{errors}|{len(rule['Findings'])-errors}|"
                   f"{len(rule['NotChecked'])}|", file=out)
+        for rule in report["rules"]:
+            if rule.get("sortRequired"):
+                print("\nRun `CorpusValidator --clean-reviews` to sort reviews by rule, game key and hash.", file=out)
+            if rule.get("obsoleteReviewsByRule"):
+                print("\nRun `CorpusValidator --clean-reviews` to remove obsolete reviews.\n", file=out)
+                for name, count in rule["obsoleteReviewsByRule"].items():
+                    print(f"- `{name}` ({count})", file=out)
     Path("validation.json").write_text(json.dumps(report, indent=2))
 
 

@@ -17,7 +17,7 @@ isolate() {
     --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 \
     --memory 10g --memory-swap 10g --cpus 4 --ulimit nofile=4096:4096 \
     --log-driver none --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
-    -v "$scratch:/work:rw" -w /work -e HOME=/tmp -e DOTNET_EnableDiagnostics=0 \
+    -v "$scratch:/work:rw" -w /work -e HOME=/tmp -e CI=true -e DOTNET_EnableDiagnostics=0 \
     -e FF14_TOOLS_CONFIG=/tools/tools.ini \
     -v "$PWD/bin:/tools:ro" -v "$PWD/source:/work/source:ro" \
     -v "$PWD/sheets:/work/sheets:ro" -v "$PWD/pack:/work/pack:ro" \
