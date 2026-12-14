@@ -162,9 +162,15 @@ def report(pr):
         message = "Validation failed or revision unavailable"
     status(head, result, message)
     if fresh:
-        label = "Summary and JSON report" if env["VALIDATED"] in ("success", "failure") else "Run details"
-        body = f"{message} for {head[:12]}. [{label}]({run_url()})"
-        api(f"issues/{number}/comments", body=body)
+        parts = [f"{message} for {head[:12]}."]
+        if env.get("VALIDATION_SUMMARY"):
+            parts.append(env["VALIDATION_SUMMARY"])
+        artifact = env.get("ARTIFACT_ID", "")
+        if re.fullmatch(r"[0-9]+", artifact):
+            url = f"https://github.com/{repo}/actions/runs/{env['GITHUB_RUN_ID']}/artifacts/{artifact}"
+            parts.append(f"[Full report (ZIP)]({url})")
+        parts.append(f"[Actions run]({run_url()})")
+        api(f"issues/{number}/comments", body="\n\n".join(parts))
     require(result == "success")
 
 

@@ -328,6 +328,7 @@ jobs:
         with:
           name: ${{ steps.content-validation.outputs.report-name }}
           path: ${{ steps.content-validation.outputs.report-name }}.json
+          retention-days: 14
           if-no-files-found: error
 
       # The summary shows on every run. The comment needs a write token, which a fork's run does not get.
