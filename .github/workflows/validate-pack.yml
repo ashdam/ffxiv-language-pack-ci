@@ -138,7 +138,9 @@ jobs:
 
   report:
     needs: [classify, validate]
-    if: always() && github.event_name == 'pull_request_target' && !github.event.pull_request.draft
+    if: >-
+      !cancelled() && needs.classify.result != 'cancelled' && needs.validate.result != 'cancelled' &&
+      github.event_name == 'pull_request_target' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 4
     permissions:
