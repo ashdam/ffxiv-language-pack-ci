@@ -132,7 +132,7 @@ jobs:
 
   report:
     needs: [classify, validate]
-    if: always() && github.event_name == 'pull_request_target'
+    if: always() && github.event_name == 'pull_request_target' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 4
     permissions:
