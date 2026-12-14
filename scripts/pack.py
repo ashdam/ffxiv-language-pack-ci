@@ -65,8 +65,14 @@ def classify(pr):
         return
     base, head = pr["base"]["sha"], pr["head"]["sha"]
     require(re.fullmatch(SHA, head) and re.fullmatch(SHA, base))
-    status(head, "pending", "Checking the proposed merge")
+    if not pr["draft"]:
+        status(head, "pending", "Checking the proposed merge")
     live = api(f"pulls/{pr['number']}")
+    if pr["draft"] or live["draft"]:
+        # A late draft event must not replace the status of a ready PR.
+        if live["draft"] and live["state"] == "open" and live["head"]["sha"] == head:
+            status(head, "pending", "Validation will start when the PR is ready for review")
+        return
     require(current(live, base, head))
     merge = fetch(f"refs/pull/{int(pr['number'])}/merge")
     require(git(objects, "rev-list", "--parents", "-n", "1", merge).decode().split() == [merge, base, head])
@@ -141,12 +147,12 @@ def report(pr):
         (env["REQUIRED"] == "true" and env["VALIDATED"] == "success") or
         (env["REQUIRED"] == "false" and env["VALIDATED"] == "skipped"))
     live = api(f"pulls/{number}")
+    if live["draft"] or live["head"]["sha"] != head:
+        return
     latest = next((s for s in api(f"commits/{head}/status")["statuses"]
                    if s["context"] == "pack-validation"), None)
     if latest and latest["target_url"] != run_url():
         raise ValueError("Superseded validation")
-    if live["head"]["sha"] != head:
-        return
     fresh = current(live, base, head) and api("git/ref/heads/main")["object"]["sha"] == base
     if passed and fresh and latest and latest["state"] == "pending":
         result = "success"
