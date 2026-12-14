@@ -97,24 +97,18 @@ class Policy(unittest.TestCase):
 
 class Reports(unittest.TestCase):
     def test_canary(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp)
-            (path / "corpus/flat").mkdir(parents=True)
-            (path / "corpus/flat/A.json").write_bytes(b'{"gameKey":"A#42"}')
-            secret = "PRIVATE_CANARY"
-            rows = [{"Severity": 1, "Message": "A#42: " + secret, "Where": "A.json"},
-                    {"Severity": 0, "Message": secret, "Where": "../" + secret, "GameKey": secret}]
-            runs = [{"Name": "[pl]lp-macros-syntax " + secret, "Ran": True,
-                     "Reason": secret, "Findings": rows, "NotChecked": rows, "Dependencies": secret}]
-            public = report.project(path, runs, "pl", 40, False)
-            self.assertNotIn(secret, json.dumps(public))
-            first = public["rules"][0]["Findings"][0]
-            self.assertEqual(first["gameKey"], "A#42")
-            self.assertEqual(first["file"], "corpus/flat/A.json")
-            with self.assertRaises(ValueError):
-                report.project(path, runs, "pl", 0, False)
-            with self.assertRaises(ValueError):
-                report.project(path, runs, "pl", 137, False)
+        secret = "PRIVATE_CANARY"
+        rows = [{"Severity": 1, "Message": "A#42: " + secret, "Where": "A.json"},
+                {"Severity": 0, "Message": secret, "Where": "../" + secret, "GameKey": secret}]
+        runs = [{"Name": "[pl]lp-macros-syntax " + secret, "Ran": True,
+                 "Reason": secret, "Findings": rows, "NotChecked": rows, "Dependencies": secret}]
+        table = report.summary(runs, "pl", 40, False)
+        self.assertNotIn(secret, table)
+        self.assertIn("| lp-macros-syntax | 1 | 1 | Partial | 2 |", table)
+        with self.assertRaises(ValueError):
+            report.summary(runs, "pl", 0, False)
+        with self.assertRaises(ValueError):
+            report.summary(runs, "pl", 137, False)
 
     def test_rule_coverage(self):
         self.assertEqual(len(set(report.RULES)), 32)
