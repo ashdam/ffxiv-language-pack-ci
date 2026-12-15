@@ -10,11 +10,9 @@ from policy import require
 RULES = (Path(__file__).resolve().parents[1] / "config/pack.txt").read_text().split()
 
 
-def summary(runs, language, code, manual):
+def summary(runs, language, code):
     require(code in (0, 40, 41, 42) and isinstance(runs, list) and runs)
     allowed = set(RULES)
-    if manual:
-        allowed.update(("lp-structure-glossary", "lp-terminology-drift-peoples"))
     validator = "failed" if code == 40 else "passed"
     builder = "skipped" if code == 40 else "failed" if code == 41 else "passed"
     layouts = "skipped" if code in (40, 41) else "failed" if code == 42 else "passed"
@@ -44,7 +42,7 @@ def summary(runs, language, code, manual):
                 require(rule in allowed and type(count) is int and 0 < count <= 10000000)
                 notes.append(f"- {rule} ({count} obsolete reviews)")
     if code == 0:
-        require(seen >= set(RULES))
+        require(seen >= allowed)
     if notes:
         lines.extend(["", "Review cleanup", "", *notes])
     table = "\n".join(lines)
@@ -55,7 +53,7 @@ def summary(runs, language, code, manual):
 def publish(raw, code, language):
     require(raw.stat().st_size <= 64*1024**2)
     data = raw.read_bytes()
-    table = summary(json.loads(data), language, code, os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch")
+    table = summary(json.loads(data), language, code)
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
         print(table, file=out)
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:

@@ -2,6 +2,7 @@ lp-structure-json
 lp-structure-file-identity
 lp-structure-unique-game-key
 lp-structure-gameversion
+lp-structure-glossary
 lp-structure-row-alignment
 lp-inventory-exclusions
 lp-structure-inventory-exclusion-hashes
@@ -23,6 +24,7 @@ lp-terminology-drift-bnpcname
 lp-terminology-drift-fates
 lp-terminology-drift-placenames
 lp-terminology-drift-creature-families
+lp-terminology-drift-peoples
 lp-terminology-drift-questtitles
 lp-terminology-drift-classjobs
 lp-puzzles-winebaud
