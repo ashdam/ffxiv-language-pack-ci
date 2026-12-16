@@ -14,7 +14,7 @@ revision = subprocess.check_output(["git", "-C", root, "rev-parse", "HEAD"], tex
 for repo in args.repositories:
     if repo.name == "ffxiv-corpus-en":
         kind = "source"
-    elif re.fullmatch("ffxiv-language-pack-(pl|it|es-es|pt-br)", repo.name):
+    elif re.fullmatch("ffxiv-language-pack-(pl|it|es-es|pt-br|tr)", repo.name):
         kind = "pack"
     else:
         parser.error(f"Unexpected repository {repo}")
