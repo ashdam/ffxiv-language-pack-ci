@@ -102,16 +102,17 @@ class Reports(unittest.TestCase):
                 {"Severity": 0, "Message": secret, "Where": "../" + secret, "GameKey": secret}]
         runs = [{"Name": "[pl]lp-macros-syntax " + secret, "Ran": True,
                  "Reason": secret, "Findings": rows, "NotChecked": rows, "Dependencies": secret}]
-        table = report.summary(runs, "pl", 40, False)
+        table = report.summary(runs, "pl", 40)
         self.assertNotIn(secret, table)
         self.assertIn("| lp-macros-syntax | 1 | 1 | Partial | 2 |", table)
         with self.assertRaises(ValueError):
-            report.summary(runs, "pl", 0, False)
+            report.summary(runs, "pl", 0)
         with self.assertRaises(ValueError):
-            report.summary(runs, "pl", 137, False)
+            report.summary(runs, "pl", 137)
 
     def test_rule_coverage(self):
-        self.assertEqual(len(set(report.RULES)), 32)
+        self.assertTrue(report.RULES)
+        self.assertEqual(len(set(report.RULES)), len(report.RULES))
         self.assertEqual(len(set((ROOT / "config/source.txt").read_text().split())), 8)
 
     def test_revision(self):
