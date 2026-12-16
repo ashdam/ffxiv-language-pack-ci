@@ -39,7 +39,7 @@ if [[ "$1" == test ]]; then
   exit
 fi
 
-[[ "$1" =~ ^(it|pl|es-es|pt-br)$ ]]
+[[ "$1" =~ ^(it|pl|es-es|pt-br|tr)$ ]]
 cat > bin/tools.ini <<EOF
 [common]
 source = /work/source

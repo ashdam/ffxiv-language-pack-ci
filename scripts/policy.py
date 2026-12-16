@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-PACK = r"ashdam/ffxiv-language-pack-(es-es|it|pl|pt-br)"
+PACK = r"ashdam/ffxiv-language-pack-(es-es|it|pl|pt-br|tr)"
 SHA = r"[0-9a-f]{40}"
 DATA = r"(corpus|glossary)/([A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.json"
 CONTROLLED = r"(fonts/.*\.(fdt|tex)|layouts/.*\.json|ui/.*\.(tex|png)|pack\.json|inventory-exclusions\.json|glossary/[^/]+\.md|gubal-validator/.*\.json)"
