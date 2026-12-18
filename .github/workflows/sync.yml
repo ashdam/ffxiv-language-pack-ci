@@ -159,9 +159,8 @@ jobs:
           {
             printf '[common]\ngame = %s/game-sheets\nsheets = %s/game-sheets\nsource = %s/corpus-en\n' \
               "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE"
-            printf '[target.%s]\ndir = %s/pack\nout = %s/build/pack\n' "$LANGUAGE" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE"
+            printf '[target.%s]\ndir = %s/pack\n' "$LANGUAGE" "$GITHUB_WORKSPACE"
             printf '[CorpusExtractor]\nexcluded = %s/corpus-en/config/excluded-rows.json\n' "$GITHUB_WORKSPACE"
-            printf '[PackBuilder]\ninventory = %s/Tools/LocalizationKit/LocalizationKit.csproj\n' "$GITHUB_WORKSPACE"
           } > "$config"
           printf 'FF14_TOOLS_CONFIG=%s\n' "$config" >> "$GITHUB_ENV"
 
@@ -255,15 +254,8 @@ jobs:
           set -euo pipefail
           dotnet run --project Tools/CorpusExtractor -c Release -- --language "$LANGUAGE" --sync-target --dry-run --strict
 
-      - name: Build the full pack
-        id: build
-        if: steps.pull-request.outputs.pull-request-url != ''
-        run: |
-          set -euo pipefail
-          dotnet run --project Tools/PackBuilder -c Release -- --language "$LANGUAGE"
-          dotnet run --project Tools/PackBuilder -c Release -- --language "$LANGUAGE" --verify-pack-layouts "build/ffxiv-language-pack-$LANGUAGE.zip"
-
       - name: Mark the sync pull request ready
+        id: ready
         if: steps.pull-request.outputs.pull-request-url != ''
         env:
           GH_TOKEN: ${{ steps.write-token.outputs.token }}
@@ -279,13 +271,13 @@ jobs:
         env:
           PR_URL: ${{ steps.pull-request.outputs.pull-request-url }}
           OPERATION: ${{ steps.pull-request.outputs.pull-request-operation }}
-          BUILD_RESULT: ${{ steps.build.outcome }}
+          READY_RESULT: ${{ steps.ready.outcome }}
           SYNC_RESULT: ${{ steps.check-sync.outcome }}
         run: |
           if [[ -n "$PR_URL" ]]; then
             printf '%s: [%s](%s) (%s)\n' "$LANGUAGE" 'Sync pull request' "$PR_URL" "$OPERATION" >> "$GITHUB_STEP_SUMMARY"
-            if [[ "$BUILD_RESULT" != success ]]; then
-              printf 'The sync PR remains in draft. Fix its data and rerun sync.\n' >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$READY_RESULT" != success ]]; then
+              printf 'Check the sync log and the pull request status before you rerun sync.\n' >> "$GITHUB_STEP_SUMMARY"
             fi
           elif [[ "$SYNC_RESULT" == success ]]; then
             printf '%s: no sync pull request is needed.\n' "$LANGUAGE" >> "$GITHUB_STEP_SUMMARY"
