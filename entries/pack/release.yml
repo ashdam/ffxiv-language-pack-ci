@@ -9,6 +9,7 @@ jobs:
     uses: ashdam/ffxiv-language-pack-ci/.github/workflows/release.yml@CI_SHA
     permissions:
       contents: write
+      pull-requests: read
     secrets:
       LOCALIZATION_READER_PRIVATE_KEY: ${{ secrets.LOCALIZATION_READER_PRIVATE_KEY }}
       LOCALIZATION_WRITER_PRIVATE_KEY: ${{ secrets.LOCALIZATION_WRITER_PRIVATE_KEY }}
