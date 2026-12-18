@@ -185,13 +185,6 @@ jobs:
           set -euo pipefail
           dotnet run --project Tools/CorpusExtractor -c Release -- --language "$LANGUAGE" --sync-target
 
-      - name: Clean false-positive reviews
-        if: hashFiles('pack/gubal-validator/false-positive-reviews.json') != ''
-        run: |
-          set -euo pipefail
-          rules=$(paste -sd, .ci/config/pack.txt)
-          dotnet run --project Tools/CorpusValidator -c Release -- --lp "$GITHUB_WORKSPACE/pack" --rules "$rules" --clean-reviews
-
       - name: Select paths for the sync pull request
         id: sync-paths
         run: |
@@ -242,7 +235,6 @@ jobs:
             Sync corpus rows and the game version with the [English source](https://github.com/gubal-labs/ffxiv-corpus-en/commit/${{ github.sha }}).
             Preserve existing translations and their source hashes.
             Update layout checks against the matching game sheets export.
-            Sort false-positive reviews and remove obsolete entries for checked rows.
 
       - name: Check out the sync commit for validation
         if: steps.pull-request.outputs.pull-request-url != ''
