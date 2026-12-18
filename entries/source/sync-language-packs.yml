@@ -10,7 +10,6 @@ permissions:
 
 jobs:
   validate:
-    if: github.event_name == 'workflow_dispatch'
     permissions:
       contents: read
       pull-requests: write
@@ -20,7 +19,6 @@ jobs:
 
   sync:
     needs: validate
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.validate.result == 'success') }}
     uses: ashdam/ffxiv-language-pack-ci/.github/workflows/sync.yml@CI_SHA
     with:
       reader-client-id: ${{ vars.LOCALIZATION_READER_CLIENT_ID }}
