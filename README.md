@@ -13,6 +13,11 @@ The templates in `entries/` call this repository at one immutable commit. Each r
 - `validate-source.yml` keeps the eight source rules and full private reports. The source caller accepts PRs, dispatch and workflow calls. Manual sync calls validation first. `sync.yml` preserves draft PRs, conflict handling and the full build before the Writer App marks each PR ready. Protect `sync/corpus-en` against unauthorized updates. The baseline workflow does not enable auto-merge itself. Preserve any separately authorized sync automation.
 - `classify.yml` reads before/after trees, including deletions and multi-commit pushes. Missing revisions fail closed. Only source corpus JSON, top-level glossary JSON and source-sync.json trigger automatic sync. Glossary, documentation and coverage pushes never start a release by themselves. PackBuilder does not distribute glossary files. Manual release on main bypasses filtering. Release retains strict sync, full builds, layout checks, provenance, ZIP/manifest checks, notes, tags and the Writer coverage commit.
 
+## Pack news
+
+Write player-facing Markdown in the PR description. Releases use it once per merged PR that changes pack content. Direct commits and PRs without descriptions use commit messages. Put issue closing lines at the end.
+The release caller needs pull request read access. Automatic corpus sync PRs do not supply news.
+
 ## Activation and rollback
 
 1. Review and land the Tools change first. If squashed, replace the Tools SHA in the four new or updated workflows with the reachable reviewed commit. Keep the legacy validator on its previous compatible toolchain until retired. Check the CI repository with `python3 -m unittest discover -s tests -v` and the Check workflows job. Its Docker probe requires a Linux runner with mount privileges. Actionlint 1.7.12 has one narrow compatibility exception for the documented [job context](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context).

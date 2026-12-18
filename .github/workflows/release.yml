@@ -34,6 +34,7 @@ jobs:
         shell: bash
     permissions:
       contents: write
+      pull-requests: read
     steps:
       - name: Checkout the language repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -150,11 +151,10 @@ jobs:
       - name: Prepare release notes
         env:
           GH_TOKEN: ${{ github.token }}
-          MANIFEST: ${{ steps.publication.outputs.manifest }}
         run: |
           previous="$RUNNER_TEMP/previous-release"
           mkdir -p "$previous"
-          range=()
+          range=(-1)
           releases=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1")
           if [[ $(jq length <<< "$releases") != 0 ]]; then
             gh release download --repo "$GITHUB_REPOSITORY" --pattern gubal-manifest.json --dir "$previous"
@@ -167,40 +167,7 @@ jobs:
               range=("--since=$published")
             fi
           fi
-          game=$(jq -er .gameVersion "$MANIFEST")
-          version=$(jq -er .translationVersion "$MANIFEST")
-          notes="$RUNNER_TEMP/release-notes.md"
-          if [[ "$LANGUAGE" == es-es ]]; then
-            printf 'Traducción al español para la versión de juego **%s**.\n\nGeneración de la traducción: **%s**. El estado de la traducción está en https://eorzealocalized.com/\n' "$game" "$version" > "$notes"
-            heading='Cambios desde la versión anterior'
-          else
-            printf '%s language pack for game version **%s**.\n\nTranslation generation: **%s**.\n' "$LANGUAGE" "$game" "$version" > "$notes"
-            heading='Changes since the previous release'
-          fi
-          if ((${#range[@]})); then
-            git -C pack log --no-merges --format='%B' "${range[@]}" -- corpus translations > "$RUNNER_TEMP/commits.txt"
-            sed -E 's/^[[:space:]*-]+//; s/[[:space:]]+$//' "$RUNNER_TEMP/commits.txt" |
-              grep -viE '^(Co-authored-by|Signed-off-by|Reviewed-by|Acked-by|Tested-by|Reported-by|Suggested-by|Change-Id):|^(WORKQUEUE|The READMEs?|README)\b|recount|Recuento|^$' > "$RUNNER_TEMP/changes.txt" || [[ $? == 1 ]]
-            count=$(wc -l < "$RUNNER_TEMP/changes.txt")
-            if ((count)); then
-              printf '\n## %s\n\n' "$heading" >> "$notes"
-              if [[ ${range[0]} == --since=* ]]; then
-                if [[ "$LANGUAGE" == es-es ]]; then
-                  printf 'Lista aproximada según la fecha de publicación.\n\n' >> "$notes"
-                else
-                  printf 'Approximate list based on the publication date.\n\n' >> "$notes"
-                fi
-              fi
-              sed -n '1,40s/^/- /p' "$RUNNER_TEMP/changes.txt" >> "$notes"
-              if ((count > 40)); then
-                if [[ "$LANGUAGE" == es-es ]]; then
-                  printf -- '- Cambios adicionales: %s.\n' "$((count - 40))" >> "$notes"
-                else
-                  printf -- '- Additional changes: %s.\n' "$((count - 40))" >> "$notes"
-                fi
-              fi
-            fi
-          fi
+          python3 .ci/scripts/release_notes.py pack "${range[@]}" > "$RUNNER_TEMP/release-notes.md"
       - name: Create coverage token
         id: coverage-token
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
