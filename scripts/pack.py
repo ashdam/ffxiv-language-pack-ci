@@ -37,9 +37,11 @@ def current(pr, base, head):
 
 
 def writer_sync(pr):
-    return (pr["user"]["login"] == env.get("SYNC_BOT")
-            and pr["head"]["repo"]["full_name"] == repo
-            and pr["head"]["ref"] == "sync/corpus-en")
+    writer = env.get("SYNC_BOT")
+    head = pr["head"]
+    return bool(writer and (pr.get("user") or {}).get("login") == writer
+                and (head.get("repo") or {}).get("full_name") == repo
+                and head.get("ref") == "sync/corpus-en")
 
 
 def role(pr):
