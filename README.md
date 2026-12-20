@@ -1,6 +1,6 @@
 # Shared localization CI
 
-The templates in `entries/` call this repository at one immutable commit. Each reusable job checks out its scripts at `job.workflow_sha` on GitHub.com. The private tools are pinned separately. English source and game data track the current export. Validation checks their export IDs and game versions before building.
+The templates in `entries/` call the reusable workflows on `main`. Each workflow pins its Tools commit. Validation checks the English corpus and game sheets export IDs and game versions before building.
 
 ## Workflows
 
@@ -20,13 +20,13 @@ The release caller needs pull request read access. Automatic corpus sync PRs do 
 
 ## Activation and rollback
 
-1. Review and land the Tools change first. If squashed, replace the Tools SHA in the four new or updated workflows with the reachable reviewed commit. Keep the legacy validator on its previous compatible toolchain until retired. Check the CI repository with `python3 -m unittest discover -s tests -v` and the Check workflows job. Its Docker probe requires a Linux runner with mount privileges. Actionlint 1.7.12 has one narrow compatibility exception for the documented [job context](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context).
-2. Existing callers reference main. Before merging shared changes, pin any still-live callers to their previous shared revision to prevent early rollout. Retain the old `validate.yml` until all four have migrated. Use the reviewed shared commit in a clean checkout. Run `python3 scripts/entries.py ../ffxiv-language-pack-pl` and inspect the diff. Use `--check` to verify pins and contents. The same command accepts multiple pack and source checkout paths.
+1. Review and merge Tools changes first. Pin the reviewed commit in the active workflows. Keep the legacy validator on its compatible toolchain until retired. Run the Check workflows job before merging CI changes.
+2. Render callers with `python3 scripts/entries.py ../ffxiv-language-pack-pl`. Use `--check` to verify their contents. The command accepts multiple pack and source checkouts.
 3. Verify reusable workflow access across both owners and repository Actions policies. GitHub's [public repository policy](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target) can block the trigger. Keep existing settings until owner approval. If blocked, retain the previous manual fork workflow while reviewing an isolated pilot or a trusted workflow_run relay that independently fetches the PR and consumes no untrusted artifacts.
 4. Configure `LOCALIZATION_READER_CLIENT_ID` and `LOCALIZATION_READER_PRIVATE_KEY` for read-only access to the private corpus, tools and game sheets. Configure `LOCALIZATION_WRITER_CLIENT_ID` and `LOCALIZATION_WRITER_PRIVATE_KEY` for source sync and pack coverage only. Set the pack variable `LOCALIZATION_WRITER_LOGIN` to the exact Writer bot login including [bot]. Restrict write access and workflow dispatch to trusted collaborators. Never give contributors access to Reader secrets.
 5. Before activation require up-to-date branches, code owner review for workflows, restricted bypass and `pack-validation` from GitHub Actions. Verify no other workflow can publish the context. Keep linguistic review. Test PL on an approved default branch with an internal PR and an independent non-writer fork, including stale, denied and cancelled cases. A feature-branch edit alone cannot exercise the new trigger. Verify sync PR event delivery and old required checks before switching. Only after acceptance deploy identical ES, IT and PT-BR callers. Test the private source caller separately.
-6. Roll back by restoring the prior caller commits, required checks and policy together. Keep the old workflows reachable until open PRs have rerun. Do not dispatch a release to test a migration.
+6. To roll back a shared workflow change, revert it on CI main and rerun validation. Do not dispatch a release to test a migration.
 
 ## Dependency updates
 
-Update the pinned Tools commits together, compare `CorpusValidator --rule-list` with both lists, verify the runtime image digest and the Dalamud checksum, then rerun the gates. Re-render callers after the final shared commit. Use synthetic data for public CI tests. Never upload local validation logs, private snapshots or release intermediates.
+Update the active workflows to the same Tools commit. Compare `CorpusValidator --rule-list` with both rule lists before changing validator rules. Use synthetic data for public CI tests. Keep private validation logs, snapshots and release intermediates local.

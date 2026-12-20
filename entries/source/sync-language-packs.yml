@@ -19,7 +19,7 @@ jobs:
 
   sync:
     needs: validate
-    uses: ashdam/ffxiv-language-pack-ci/.github/workflows/sync.yml@CI_SHA
+    uses: ashdam/ffxiv-language-pack-ci/.github/workflows/sync.yml@main
     with:
       reader-client-id: ${{ vars.LOCALIZATION_READER_CLIENT_ID }}
       writer-client-id: ${{ vars.LOCALIZATION_WRITER_CLIENT_ID }}

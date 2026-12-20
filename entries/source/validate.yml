@@ -9,7 +9,7 @@ on:
 permissions: {}
 jobs:
   validate:
-    uses: ashdam/ffxiv-language-pack-ci/.github/workflows/validate-source.yml@CI_SHA
+    uses: ashdam/ffxiv-language-pack-ci/.github/workflows/validate-source.yml@main
     permissions:
       contents: read
       pull-requests: write
