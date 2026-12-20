@@ -1,0 +1,14 @@
+name: Read the Tools revision
+description: Return the pinned Tools commit.
+outputs:
+  sha:
+    description: Tools commit SHA.
+    value: ${{ steps.revision.outputs.sha }}
+runs:
+  using: composite
+  steps:
+    - id: revision
+      shell: bash
+      env:
+        TOOLS_REVISION: 17fdbc51ee2c81fb5507092a277f36a45aa42949
+      run: printf 'sha=%s\n' "$TOOLS_REVISION" >> "$GITHUB_OUTPUT"

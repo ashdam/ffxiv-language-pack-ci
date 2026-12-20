@@ -1,6 +1,6 @@
 # Shared localization CI
 
-The templates in `entries/` call the reusable workflows on `main`. Each workflow pins its Tools commit. Validation checks the English corpus and game sheets export IDs and game versions before building.
+The templates in `entries/` call the reusable workflows on `main`. The active workflows use the Tools commit in `actions/tools-revision/action.yml`. Validation checks the English corpus and game sheets export IDs and game versions before building.
 
 ## Workflows
 
@@ -20,7 +20,7 @@ The release caller needs pull request read access. Automatic corpus sync PRs do 
 
 ## Activation and rollback
 
-1. Review and merge Tools changes first. Pin the reviewed commit in the active workflows. Keep the legacy validator on its compatible toolchain until retired. Run the Check workflows job before merging CI changes.
+1. Review and merge Tools changes first. Pin the reviewed commit in the shared action. Keep the legacy validator on its compatible toolchain until retired. Run the Check workflows job before merging CI changes.
 2. Render callers with `python3 scripts/entries.py ../ffxiv-language-pack-pl`. Use `--check` to verify their contents. The command accepts multiple pack and source checkouts.
 3. Verify reusable workflow access across both owners and repository Actions policies. GitHub's [public repository policy](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target) can block the trigger. Keep existing settings until owner approval. If blocked, retain the previous manual fork workflow while reviewing an isolated pilot or a trusted workflow_run relay that independently fetches the PR and consumes no untrusted artifacts.
 4. Configure `LOCALIZATION_READER_CLIENT_ID` and `LOCALIZATION_READER_PRIVATE_KEY` for read-only access to the private corpus, tools and game sheets. Configure `LOCALIZATION_WRITER_CLIENT_ID` and `LOCALIZATION_WRITER_PRIVATE_KEY` for source sync and pack coverage only. Set the pack variable `LOCALIZATION_WRITER_LOGIN` to the exact Writer bot login including [bot]. Restrict write access and workflow dispatch to trusted collaborators. Never give contributors access to Reader secrets.
@@ -29,4 +29,4 @@ The release caller needs pull request read access. Automatic corpus sync PRs do 
 
 ## Dependency updates
 
-Update the active workflows to the same Tools commit. Compare `CorpusValidator --rule-list` with both rule lists before changing validator rules. Use synthetic data for public CI tests. Keep private validation logs, snapshots and release intermediates local.
+Update `TOOLS_REVISION` in `actions/tools-revision/action.yml`. Compare `CorpusValidator --rule-list` with both rule lists before changing validator rules. Use synthetic data for public CI tests. Keep private validation logs, snapshots and release intermediates local.
