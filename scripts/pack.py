@@ -36,11 +36,19 @@ def current(pr, base, head):
             and pr["head"]["sha"] == head)
 
 
+def writer_sync(pr):
+    writer = env.get("SYNC_BOT")
+    head = pr["head"]
+    return bool(writer and (pr.get("user") or {}).get("login") == writer
+                and (head.get("repo") or {}).get("full_name") == repo
+                and head.get("ref") == "sync/corpus-en")
+
+
 def role(pr):
     if pr["head"]["repo"]["full_name"] != repo:
         return "external"
     login = pr["user"]["login"]
-    if login == env.get("SYNC_BOT") == env["GITHUB_ACTOR"] and pr["head"]["ref"] == "sync/corpus-en":
+    if writer_sync(pr) and login == env["GITHUB_ACTOR"]:
         return "write"
     permissions = [api("collaborators/" + quote(user, safe="") + "/permission")["permission"]
                    for user in {login, env["GITHUB_ACTOR"]}]
@@ -58,10 +66,13 @@ def fetch(ref, blobs=False):
     return git(objects, "rev-parse", "FETCH_HEAD").decode().strip()
 
 
-def classify(pr):
+def classify(pr, action=None):
     if not pr:
         require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch")
         output(required="true", revision=env["GITHUB_SHA"])
+        return
+    sync = writer_sync(pr)
+    if sync and (action != "ready_for_review" or env["GITHUB_ACTOR"] != env.get("SYNC_BOT")):
         return
     base, head = pr["base"]["sha"], pr["head"]["sha"]
     require(re.fullmatch(SHA, head) and re.fullmatch(SHA, base))
@@ -86,7 +97,9 @@ def classify(pr):
         print("Rejected change. Use regular pack data or documentation. Coverage is generated. "
               "Fork data must be corpus or glossary JSON.")
         raise
-    output(required=str(any(required)).lower(), revision=merge)
+    if sync:
+        require(git(objects, "rev-parse", f"{merge}^{{tree}}") == git(objects, "rev-parse", f"{head}^{{tree}}"))
+    output(required=str(not sync and any(required)).lower(), revision=merge)
 
 
 def extract(directory, revision, dest):
@@ -156,7 +169,10 @@ def report(pr):
     fresh = current(live, base, head) and api("git/ref/heads/main")["object"]["sha"] == base
     if passed and fresh and latest and latest["state"] == "pending":
         result = "success"
-        message = "Validation passed" if env["REQUIRED"] == "true" else "Data validation not required"
+        if writer_sync(pr):
+            message = "Target sync check passed"
+        else:
+            message = "Validation passed" if env["REQUIRED"] == "true" else "Data validation not required"
     else:
         result = "failure"
         message = "Validation failed or revision unavailable"
@@ -182,7 +198,7 @@ if __name__ == "__main__":
         if sys.argv[1] == "snapshot":
             snapshot(pr, language)
         elif sys.argv[1] == "classify":
-            classify(pr)
+            classify(pr, event.get("action"))
         else:
             report(pr)
     except Exception:
