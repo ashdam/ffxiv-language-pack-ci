@@ -10,7 +10,11 @@ on:
         required: true
 permissions: {}
 concurrency:
-  group: pack-validation-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}
+  group: >-
+    pack-validation-${{ github.repository }}-${{ github.event.pull_request.number || github.ref }}${{
+      github.event.pull_request.head.ref == 'sync/corpus-en' &&
+      github.event.pull_request.user.login == vars.LOCALIZATION_WRITER_LOGIN &&
+      (github.event.action != 'ready_for_review' || github.actor != vars.LOCALIZATION_WRITER_LOGIN) && '-waiting' || '' }}
   cancel-in-progress: true
 jobs:
   classify:
@@ -140,6 +144,7 @@ jobs:
     needs: [classify, validate]
     if: >-
       !cancelled() && needs.classify.result != 'cancelled' && needs.validate.result != 'cancelled' &&
+      (needs.classify.result != 'success' || needs.classify.outputs.required != '') &&
       github.event_name == 'pull_request_target' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 4
@@ -161,6 +166,7 @@ jobs:
           CLASSIFIED: ${{ needs.classify.result }}
           REQUIRED: ${{ needs.classify.outputs.required }}
           VALIDATED: ${{ needs.validate.result }}
+          SYNC_BOT: ${{ vars.LOCALIZATION_WRITER_LOGIN }}
           VALIDATION_SUMMARY: ${{ needs.validate.outputs.summary }}
           ARTIFACT_ID: ${{ needs.validate.outputs.artifact-id }}
         run: python3 .ci/scripts/pack.py report
