@@ -95,10 +95,13 @@ jobs:
           path: sheets
           token: ${{ steps.dependencies.outputs.token }}
           persist-credentials: false
+      - name: Read the Tools revision
+        id: tools-revision
+        uses: ./.ci/actions/tools-revision
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: ashdam/corpus-extractor
-          ref: 903a5112b27b90e64679acf2cdddc7877d313ddd
+          ref: ${{ steps.tools-revision.outputs.sha }}
           path: Tools
           token: ${{ steps.dependencies.outputs.token }}
           persist-credentials: false

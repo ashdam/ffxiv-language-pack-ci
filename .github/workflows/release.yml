@@ -79,11 +79,21 @@ jobs:
           path: corpus-en
           token: ${{ steps.corpus-token.outputs.token }}
           persist-credentials: false
+      - name: Checkout shared actions
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: ashdam/ffxiv-language-pack-ci
+          ref: ${{ job.workflow_sha }}
+          path: .ci
+          persist-credentials: false
+      - name: Read the Tools revision
+        id: tools-revision
+        uses: ./.ci/actions/tools-revision
       - name: Checkout the tools
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: ashdam/corpus-extractor
-          ref: eefad5b1c76570c4a85fae99480611398c2b973d
+          ref: ${{ steps.tools-revision.outputs.sha }}
           path: Tools
           token: ${{ steps.read-token.outputs.token }}
           persist-credentials: false
@@ -93,13 +103,6 @@ jobs:
           repository: ashdam/ffxiv-game-sheets
           path: game-sheets
           token: ${{ steps.read-token.outputs.token }}
-          persist-credentials: false
-      - name: Checkout shared actions
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          repository: ashdam/ffxiv-language-pack-ci
-          ref: ${{ job.workflow_sha }}
-          path: .ci
           persist-credentials: false
       - name: Set up .NET
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
