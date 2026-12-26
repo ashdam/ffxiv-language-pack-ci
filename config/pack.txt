@@ -12,6 +12,8 @@ lp-macros-syntax
 lp-macros-ennoun
 lp-macros-speaker-label
 lp-macros-icons
+lp-format-dates
+lp-format-durations
 lp-consistency-quests
 lp-consistency-actionnamecollisions
 lp-consistency-actionstatusnames
@@ -19,12 +21,15 @@ lp-consistency-class-job-categories
 lp-consistency-items
 lp-consistency-bnpcname
 lp-consistency-enpcname
+lp-consistency-fates
 lp-terminology-drift-items
+lp-terminology-drift-eventitems
 lp-terminology-drift-bnpcname
 lp-terminology-drift-fates
 lp-terminology-drift-placenames
 lp-terminology-drift-creature-families
 lp-terminology-drift-peoples
+lp-terminology-drift-demonyms
 lp-terminology-drift-questtitles
 lp-terminology-drift-classjobs
 lp-puzzles-winebaud
