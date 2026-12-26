@@ -10,5 +10,5 @@ runs:
     - id: revision
       shell: bash
       env:
-        TOOLS_REVISION: 17fdbc51ee2c81fb5507092a277f36a45aa42949
+        TOOLS_REVISION: ecdc200f0220810d1fd790909a0235f61e85ce41
       run: printf 'sha=%s\n' "$TOOLS_REVISION" >> "$GITHUB_OUTPUT"
